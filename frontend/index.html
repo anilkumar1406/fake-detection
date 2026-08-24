@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Verity — Review Authenticity Checker</title>
+<style>
+  :root {
+    --ink: #1B2430;
+    --paper: #F7F5F0;
+    --paper-dim: #EEEAE1;
+    --verified: #2F7A4F;
+    --flagged: #B4442E;
+    --gold: #A9822F;
+    --gray: #6B7078;
+    --line: #D8D2C4;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Iowan Old Style', 'Georgia', serif;
+    min-height: 100vh;
+  }
+
+  .wrap {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 56px 24px 80px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  .mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    border: 1.5px solid var(--ink);
+    border-radius: 50%;
+    margin-bottom: 18px;
+    font-family: 'Iowan Old Style', serif;
+    font-size: 22px;
+    font-weight: 600;
+  }
+
+  h1 {
+    font-size: 34px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    margin: 0 0 10px;
+  }
+
+  .subtitle {
+    font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    font-size: 14px;
+    color: var(--gray);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  .panel {
+    background: white;
+    border: 1px solid var(--line);
+    padding: 32px;
+  }
+
+  label {
+    display: block;
+    font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--gray);
+    margin-bottom: 10px;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 140px;
+    padding: 14px;
+    font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    resize: vertical;
+  }
+
+  textarea:focus {
+    outline: none;
+    border-color: var(--ink);
+  }
+
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+  }
+
+  .count {
+    font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    font-size: 12px;
+    color: var(--gray);
+  }
+
+  button {
+    margin-top: 20px;
+    width: 100%;
+    padding: 15px;
+    font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--paper);
+    background: var(--ink);
+    border: none;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  button:hover:not(:disabled) { background: #0F151D; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .error-box {
+    margin-top: 16px;
+    padding: 12px 14px;
+    background: #FBEAE6;
+    border: 1px solid var(--flagged);
+    color: var(--flagged);
+    font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    font-size: 13px;
+    display: none;
+  }
+
+  .result {
+    margin-top: 32px;
+    padding-top: 32px;
+    border-top: 1px solid var(--line);
+    display: none;
+    animation: rise 0.35s ease;
+  }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .verdict-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+
+  .verdict {
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  .verdict.real { color: var(--verified); }
+  .verdict.fake { color: var(--flagged); }
+
+  .confidence-label {
+    font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    font-size: 13px;
+    color: var(--gray);
+  }
+
+  .confidence-num {
+    font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .bar-track {
+    height: 6px;
+    background: var(--paper-dim);
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--ink);
+    transition: width 0.5s ease, background 0.3s ease;
+  }
+
+  .bar-fill.real { background: var(--verified); }
+  .bar-fill.fake { background: var(--flagged); }
+
+  .verdict-note {
+    margin-top: 14px;
+    font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    font-size: 13px;
+    color: var(--gray);
+    line-height: 1.6;
+  }
+
+  .footer-stats {
+    margin-top: 40px;
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  }
+
+  .stat {
+    text-align: center;
+  }
+
+  .stat-num {
+    font-family: 'Iowan Old Style', serif;
+    font-size: 24px;
+    font-weight: 600;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--gray);
+    margin-top: 4px;
+  }
+
+  .loader {
+    display: none;
+    text-align: center;
+    padding: 12px 0 0;
+    font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    font-size: 13px;
+    color: var(--gray);
+    letter-spacing: 0.04em;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="mark">V</div>
+    <h1>Verity</h1>
+    <div class="subtitle">Review Authenticity Checker</div>
+  </header>
+
+  <div class="panel">
+    <label for="reviewInput">Paste a product review</label>
+    <textarea id="reviewInput" maxlength="5000" placeholder="e.g. This blender arrived on time and works well, though the lid seal loosened after a few weeks of daily use..."></textarea>
+    <div class="row">
+      <span class="count" id="wordCount">0 words</span>
+    </div>
+
+    <button id="checkBtn">Check Review</button>
+    <div class="loader" id="loader">Analyzing…</div>
+    <div class="error-box" id="errorBox"></div>
+
+    <div class="result" id="result">
+      <div class="verdict-row">
+        <div class="verdict" id="verdictText">—</div>
+        <div>
+          <span class="confidence-label">confidence </span><span class="confidence-num" id="confidenceNum">0%</span>
+        </div>
+      </div>
+      <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
+      <div class="verdict-note" id="verdictNote"></div>
+    </div>
+  </div>
+
+  <div class="footer-stats">
+    <div class="stat">
+      <div class="stat-num" id="statTotal">0</div>
+      <div class="stat-label">Checked</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num" id="statFake">0</div>
+      <div class="stat-label">Flagged Fake</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num" id="statReal">0</div>
+      <div class="stat-label">Verified Real</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API_BASE = "http://127.0.0.1:5000";
+
+  const textarea = document.getElementById("reviewInput");
+  const wordCount = document.getElementById("wordCount");
+  const checkBtn = document.getElementById("checkBtn");
+  const loader = document.getElementById("loader");
+  const errorBox = document.getElementById("errorBox");
+  const result = document.getElementById("result");
+  const verdictText = document.getElementById("verdictText");
+  const confidenceNum = document.getElementById("confidenceNum");
+  const barFill = document.getElementById("barFill");
+  const verdictNote = document.getElementById("verdictNote");
+
+  textarea.addEventListener("input", () => {
+    const words = textarea.value.trim().split(/\s+/).filter(Boolean).length;
+    wordCount.textContent = `${words} word${words === 1 ? "" : "s"}`;
+  });
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.style.display = "block";
+    result.style.display = "none";
+  }
+
+  function hideError() {
+    errorBox.style.display = "none";
+  }
+
+  async function refreshStats() {
+    try {
+      const res = await fetch(`${API_BASE}/stats`);
+      const data = await res.json();
+      document.getElementById("statTotal").textContent = data.total_checked;
+      document.getElementById("statFake").textContent = data.fake_flagged;
+      document.getElementById("statReal").textContent = data.real_flagged;
+    } catch (e) {
+      // Stats are non-critical - fail silently if backend is briefly unreachable
+    }
+  }
+
+  checkBtn.addEventListener("click", async () => {
+    const text = textarea.value.trim();
+    hideError();
+
+    if (!text) {
+      showError("Paste a review before checking.");
+      return;
+    }
+
+    checkBtn.disabled = true;
+    loader.style.display = "block";
+    result.style.display = "none";
+
+    try {
+      const res = await fetch(`${API_BASE}/predict`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ review_text: text }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        showError(data.error || "Something went wrong. Try again.");
+        return;
+      }
+
+      const isFake = data.prediction === "FAKE";
+      verdictText.textContent = isFake ? "Likely Fake" : "Likely Genuine";
+      verdictText.className = "verdict " + (isFake ? "fake" : "real");
+      confidenceNum.textContent = `${data.confidence}%`;
+      barFill.className = "bar-fill " + (isFake ? "fake" : "real");
+      barFill.style.width = "0%";
+      requestAnimationFrame(() => { barFill.style.width = `${data.confidence}%`; });
+
+      verdictNote.textContent = isFake
+        ? "The wording pattern in this review resembles reviews our model was trained to recognize as computer-generated or deceptive."
+        : "The wording pattern in this review resembles genuine, human-written reviews in our training data.";
+
+      result.style.display = "block";
+      refreshStats();
+    } catch (e) {
+      showError("Couldn't reach the server. Is the backend running on port 5000?");
+    } finally {
+      checkBtn.disabled = false;
+      loader.style.display = "none";
+    }
+  });
+
+  refreshStats();
+</script>
+</body>
+</html>
